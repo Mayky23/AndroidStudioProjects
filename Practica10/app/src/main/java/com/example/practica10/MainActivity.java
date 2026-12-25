@@ -4,10 +4,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
-import android.webkit.WebSettings;
 import android.webkit.WebView;
-import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -25,11 +22,9 @@ import org.osmdroid.views.overlay.Marker;
 
 import java.util.ArrayList;
 
-public class MainActivity extends AppCompatActivity implements View.OnClickListener, Marker.OnMarkerClickListener {
+public class MainActivity extends AppCompatActivity implements Marker.OnMarkerClickListener {
 
     private ControladorMonumento controladorMonumento = new ControladorMonumento(this);
-    private EditText editTextID;
-    private Button buttonCompra;
     private TextView textNombreMonumento, textFecha, textDescripcion, textUbicacion, textViewLatitud, textViewLongitud, textMedia;
     private ImageView imagenMonumento;
     private WebView videoMain;
@@ -39,10 +34,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // Antes de crear el mapa: OpenStreetMap rechaza a quien no se identifica
+        Configuration.getInstance().setUserAgentValue("appIdMapPractice");
         setContentView(R.layout.activity_main);
 
-        buttonCompra = findViewById(R.id.buttonCompra);
-        buttonCompra.setOnClickListener(this);
         textNombreMonumento = findViewById(R.id.textNombreMonumento);
         textFecha = findViewById(R.id.textFecha);
         imagenMonumento = findViewById(R.id.imagenMonumento);
@@ -55,96 +50,108 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         scrollView = findViewById(R.id.scrollView);
 
         mapView = findViewById(R.id.smmap);
-        Configuration.getInstance().setUserAgentValue("appIdMapPractice");
         MapController mapController = (MapController) mapView.getController();
         GeoPoint granadaPoint = new GeoPoint(37.1761617, -3.5970244,16);
         mapController.setCenter(granadaPoint);
         mapController.setZoom(16);
 
-        // Llama al método para obtener todos los monumentos
-        try {
-            controladorMonumento.obtenerTodosMonumentos(new VolleyCallBack() {
-                @Override
-                public void onSuccess(Context context, ArrayList<Monumento> monumentos) {
-                    // Verifica si la lista de monumentos no está vacía
-                    if (!monumentos.isEmpty()) {
-                        // Recorre la lista de monumentos y añadirlos al mapa
-                        for (int i = 0; i < monumentos.size(); i++) {
-                            monumentoPoint(monumentos.get(i));
-                        }
-                    }
+        // Pone en el mapa un marcador por cada monumento
+        controladorMonumento.obtenerTodosMonumentos(new VolleyCallBack() {
+            @Override
+            public void onSuccess(Context context, ArrayList<Monumento> monumentos) {
+                for (Monumento monumento : monumentos) {
+                    monumentoPoint(monumento);
                 }
-            });
-        } catch (ServidorPHPException e) {
-            throw new RuntimeException(e);
-        }
+                mapView.invalidate();
+            }
+
+            @Override
+            public void onError(Context context, String mensaje) {
+                avisar(mensaje);
+            }
+        });
+    }
+
+    // El mapa necesita saber cuándo se ve la pantalla para no gastar batería ni datos
+    @Override
+    protected void onResume() {
+        super.onResume();
+        mapView.onResume();
+    }
+
+    @Override
+    protected void onPause() {
+        mapView.onPause();
+        super.onPause();
     }
 
     // Crear el marcador
     private void monumentoPoint(Monumento monumento) {
-        GeoPoint geoPoint = new GeoPoint(Double.parseDouble(monumento.getLatitud()),
-                Double.parseDouble(monumento.getLongitud()));
+        GeoPoint geoPoint;
+        try {
+            geoPoint = new GeoPoint(Double.parseDouble(monumento.getLatitud()),
+                    Double.parseDouble(monumento.getLongitud()));
+        } catch (NumberFormatException e) {
+            Log.w("Monumentos", "Coordenadas no válidas: " + monumento.getNombre());
+            return;
+        }
+
         Marker marker = new Marker(mapView);
         marker.setPosition(geoPoint);
-        mapView.getOverlays().add(marker);
         marker.setId(monumento.getId());
         marker.setOnMarkerClickListener(this);
-    }
-
-    @Override
-    public void onClick(View view) {
-    }
-
-    // Método para agregar un marcador en el mapa con un ID
-    private void addMarker(MapView mapView, GeoPoint point, String markerID) {
-        Marker marker = new Marker(mapView);
-        marker.setPosition(point);
-        marker.setSnippet(markerID);
         mapView.getOverlays().add(marker);
-
-        // Configurar un evento de clic para el marcador
-        marker.setOnMarkerClickListener(this);
     }
 
     @Override
     public boolean onMarkerClick(Marker marker, MapView mapView) {
         // Obtener el ID asociado al marcador y cargar la información del monumento
-        String MonumentoID = marker.getId();
-        cargarInformacionMonumento(MonumentoID);
+        cargarInformacionMonumento(marker.getId());
         return true;
     }
 
     // Método para cargar la información del monumento
     private void cargarInformacionMonumento(String MonumentoID) {
-        try {
-            controladorMonumento.obtenerMonumentoID(MonumentoID, new VolleyCallBack() {
-                @Override
-                public void onSuccess(Context context, ArrayList<Monumento> monumentos) {
-                    // Verifica si la lista de monumentos no está vacía
-                    if (!monumentos.isEmpty()) {
-                        Monumento monumento = monumentos.get(0);
-
-                        textNombreMonumento.setText(monumento.getNombre());
-                        textFecha.setText("Fecha de construcción: " + monumento.getFecha());
-                        Picasso.get().load(monumento.getImagen()).into(imagenMonumento);
-                        textDescripcion.setText(monumento.getDescripcion());
-                        textUbicacion.setText(monumento.getCiudad());
-                        textViewLatitud.setText("Latitud: " + monumento.getLatitud());
-                        textViewLongitud.setText("Longitud: " + monumento.getLongitud());
-
-                        String html = monumento.getVideo();
-                        WebSettings settings = videoMain.getSettings();
-                        settings.setJavaScriptEnabled(true);
-                        videoMain.loadData(html, "text/html", "UTF-8");
-
-                        scrollView.setVisibility(View.VISIBLE);
-                    } else {
-                        Log.i("Advertencia", "Monumentos no encontrados");
-                    }
+        controladorMonumento.obtenerMonumentoID(MonumentoID, new VolleyCallBack() {
+            @Override
+            public void onSuccess(Context context, ArrayList<Monumento> monumentos) {
+                if (monumentos.isEmpty()) {
+                    avisar("No hay ningún monumento con ese ID");
+                } else {
+                    mostrar(monumentos.get(0));
                 }
-            });
-        } catch (ServidorPHPException e) {
-            throw new RuntimeException(e);
+            }
+
+            @Override
+            public void onError(Context context, String mensaje) {
+                avisar(mensaje);
+            }
+        });
+    }
+
+    // Muestra los datos del monumento en la pantalla
+    private void mostrar(Monumento monumento) {
+        textNombreMonumento.setText(monumento.getNombre());
+        textFecha.setText("Fecha de construcción: " + monumento.getFecha());
+        // Picasso falla si la dirección está vacía
+        if (monumento.getImagen().trim().isEmpty()) {
+            imagenMonumento.setImageDrawable(null);
+        } else {
+            Picasso.get().load(monumento.getImagen()).into(imagenMonumento);
         }
+        textDescripcion.setText(monumento.getDescripcion());
+        textUbicacion.setText(monumento.getCiudad());
+        textViewLatitud.setText("Latitud: " + monumento.getLatitud());
+        textViewLongitud.setText("Longitud: " + monumento.getLongitud());
+
+        // loadData corta el HTML al encontrar un #; loadDataWithBaseURL no
+        videoMain.getSettings().setJavaScriptEnabled(true);
+        videoMain.loadDataWithBaseURL(null, monumento.getVideo(), "text/html", "UTF-8", null);
+
+        scrollView.setVisibility(View.VISIBLE);
+    }
+
+    private void avisar(String mensaje) {
+        Toast.makeText(this, mensaje, Toast.LENGTH_LONG).show();
     }
 }
