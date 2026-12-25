@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -34,7 +35,8 @@ public class MainActivity extends AppCompatActivity {
 
         control = new AvionBD(this);
 
-        avionesList = new ArrayList<>();
+        // Los aviones guardados aparecen al abrir la aplicación
+        avionesList = control.obtenerAviones();
         adapter = new AdaptadorAviones(avionesList);
 
         recyclerView.setHasFixedSize(true);
@@ -60,8 +62,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void agregarAvion() {
-        String nombre = nombreEditText.getText().toString();
-        String url = urlEditText.getText().toString();
+        String nombre = nombreEditText.getText().toString().trim();
+        String url = urlEditText.getText().toString().trim();
 
         if (!nombre.isEmpty() && !url.isEmpty()) {
             Aviones nuevoAvion = new Aviones(nombre, url);
@@ -72,6 +74,8 @@ public class MainActivity extends AppCompatActivity {
             adapter.notifyDataSetChanged();
             nombreEditText.setText("");
             urlEditText.setText("");
+        } else {
+            Toast.makeText(this, "Escribe el nombre del avión y la URL de su imagen", Toast.LENGTH_SHORT).show();
         }
     }
 

@@ -58,7 +58,9 @@ public class AdaptadorAviones extends RecyclerView.Adapter<AdaptadorAviones.Avio
 
         public void bindAviones(Aviones avion) {
             nombreView.setText(avion.getNombre());
-            Picasso.get().load(avion.getImageUrl()).into(imagenView);
+            Picasso.get().load(avion.getImageUrl())
+                    .error(android.R.drawable.ic_menu_report_image)
+                    .into(imagenView);
         }
     }
 
