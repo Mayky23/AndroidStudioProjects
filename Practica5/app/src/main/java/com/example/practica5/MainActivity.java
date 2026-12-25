@@ -1,6 +1,7 @@
 package com.example.practica5;
 
 import androidx.appcompat.app.AppCompatActivity;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.View;
@@ -10,6 +11,8 @@ import android.widget.Switch;
 import android.widget.TextView;
 
 public class MainActivity extends AppCompatActivity {
+
+    private static final String CLAVE_CORREO = "correo";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -22,6 +25,15 @@ public class MainActivity extends AppCompatActivity {
         Button buttonContinuar = findViewById(R.id.buttonContinuar);
         TextView resultText = findViewById(R.id.resultText);
 
+        // Si la última vez se marcó "Recuérdame", el correo ya aparece escrito.
+        // La contraseña no se guarda nunca.
+        SharedPreferences preferencias = getPreferences(MODE_PRIVATE);
+        String correoGuardado = preferencias.getString(CLAVE_CORREO, "");
+        if (!correoGuardado.isEmpty()) {
+            editTextCorreo.setText(correoGuardado);
+            switchRecuerdame.setChecked(true);
+        }
+
         buttonContinuar.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -31,14 +43,14 @@ public class MainActivity extends AppCompatActivity {
 
                 if (correo.equals("correo@correo.com") && contraseña.equals("123")) {
                     if (recordar) {
-                        resultText.setVisibility(View.VISIBLE);
-                        resultText.setText("Usuario y contraseña correctos, se guardarán para el siguiente acceso.");
-                        resultText.setTextColor(Color.GREEN);
+                        preferencias.edit().putString(CLAVE_CORREO, correo).apply();
+                        resultText.setText("Usuario y contraseña correctos, se recordará el correo para el siguiente acceso.");
                     } else {
-                        resultText.setVisibility(View.VISIBLE);
+                        preferencias.edit().remove(CLAVE_CORREO).apply();
                         resultText.setText("Usuario y contraseña correctos");
-                        resultText.setTextColor(Color.GREEN);
                     }
+                    resultText.setVisibility(View.VISIBLE);
+                    resultText.setTextColor(Color.GREEN);
                 } else {
                     resultText.setVisibility(View.VISIBLE);
                     resultText.setText("Usuario o contraseña incorrectos");
